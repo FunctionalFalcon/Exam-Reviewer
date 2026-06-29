@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Exam Viewer</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f11;
+    --surface: #18181c;
+    --surface2: #222228;
+    --border: #2e2e38;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --accent: #7c6fff;
+    --accent2: #ff6f91;
+    --a: #4ade80;
+    --b: #60a5fa;
+    --c: #fb923c;
+    --d: #e879f9;
+    --e: #e45c5c;
+    --f: #e8f717;
+    --correct: #22c55e;
+    --wrong: #ef4444;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── TOP BAR ── */
+  #topbar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    z-index: 10;
+  }
+
+  #logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.5px;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  #load-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    white-space: nowrap;
+  }
+  #load-btn:hover { opacity: 0.85; }
+
+  #progress-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  #progress-text {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  #progress-bar-bg {
+    flex: 1;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    min-width: 60px;
+  }
+  #progress-bar-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.3s;
+    width: 0%;
+  }
+
+  #results-btn {
+    padding: 7px 14px;
+    background: transparent;
+    color: var(--accent2);
+    border: 1px solid var(--accent2);
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  #results-btn:hover { background: var(--accent2); color: #fff; }
+  #results-btn:disabled { opacity: 0.3; pointer-events: none; }
+
+  /* ── MAIN LAYOUT ── */
+  #main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* ── LEFT: question list ── */
+  #sidebar {
+    width: 68px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    overflow-x: hidden;
+    flex-shrink: 0;
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #sidebar::-webkit-scrollbar { width: 4px; }
+  #sidebar::-webkit-scrollbar-track { background: transparent; }
+  #sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .q-pill {
+    width: 56px;
+    height: 36px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex-direction: column;
+    line-height: 1;
+    position: relative;
+  }
+  .q-pill:hover { border-color: var(--accent); color: var(--text); }
+  .q-pill.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--text); }
+  .q-pill .q-num { font-size: 11px; }
+  .q-pill .q-ans-badge {
+    font-size: 10px;
+    font-weight: 500;
+    text-transform: uppercase;
+  }
+  .q-pill[data-answer="a"] .q-ans-badge { color: var(--a); }
+  .q-pill[data-answer="b"] .q-ans-badge { color: var(--b); }
+  .q-pill[data-answer="c"] .q-ans-badge { color: var(--c); }
+  .q-pill[data-answer="d"] .q-ans-badge { color: var(--d); }
+  .q-pill[data-answer="e"] .q-ans-badge { color: var(--e); }
+  .q-pill[data-answer="f"] .q-ans-badge { color: var(--f); }
+
+  /* ── CENTER: image viewer ── */
+  #viewer {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    position: relative;
+    background: #0a0a0d;
+  }
+
+  #img-container {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    cursor: grab;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #img-container.dragging { cursor: grabbing; }
+
+  #img-canvas {
+    position: absolute;
+    transform-origin: 0 0;
+  }
+
+  #exam-img {
+    display: block;
+    max-width: none;
+    max-height: none;
+    image-rendering: -webkit-optimize-contrast;
+  }
+
+  #zoom-controls {
+    position: absolute;
+    bottom: 14px;
+    right: 14px;
+    display: flex;
+    gap: 6px;
+    z-index: 5;
+  }
+
+  .zoom-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    line-height: 1;
+  }
+  .zoom-btn:hover { background: var(--border); }
+
+  #zoom-level {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+  }
+
+  /* nav arrows */
+  .nav-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 38px;
+    height: 56px;
+    background: color-mix(in srgb, var(--surface2) 85%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+    transition: all 0.15s;
+    backdrop-filter: blur(4px);
+  }
+  .nav-arrow:hover { background: var(--surface2); border-color: var(--accent); }
+  #nav-prev { left: 10px; }
+  #nav-next { right: 10px; }
+
+  /* ── BOTTOM: answer bar ── */
+  #answer-bar {
+    flex-shrink: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  #q-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    min-width: 60px;
+  }
+
+  .ans-btn {
+    flex: 1;
+    height: 44px;
+    border-radius: 10px;
+    border: 2px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.5px;
+  }
+  .ans-btn:hover { color: var(--text); }
+  .ans-btn[data-choice="a"]:hover, .ans-btn[data-choice="a"].selected { border-color: var(--a); color: var(--a); background: color-mix(in srgb, var(--a) 12%, transparent); }
+  .ans-btn[data-choice="b"]:hover, .ans-btn[data-choice="b"].selected { border-color: var(--b); color: var(--b); background: color-mix(in srgb, var(--b) 12%, transparent); }
+  .ans-btn[data-choice="c"]:hover, .ans-btn[data-choice="c"].selected { border-color: var(--c); color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
+  .ans-btn[data-choice="d"]:hover, .ans-btn[data-choice="d"].selected { border-color: var(--d); color: var(--d); background: color-mix(in srgb, var(--d) 12%, transparent); }
+  .ans-btn[data-choice="e"]:hover, .ans-btn[data-choice="e"].selected { border-color: var(--e); color: var(--d); background: color-mix(in srgb, var(--d) 12%, transparent); }
+  .ans-btn[data-choice="f"]:hover, .ans-btn[data-choice="f"].selected { border-color: var(--f); color: var(--d); background: color-mix(in srgb, var(--d) 12%, transparent); }
+
+  /* ── EMPTY STATE ── */
+  #empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: var(--muted);
+    text-align: center;
+    padding: 40px;
+  }
+  #empty-state svg { opacity: 0.3; }
+  #empty-state h2 { font-family: 'Syne', sans-serif; font-size: 22px; color: var(--text); opacity: 0.6; }
+  #empty-state p { font-size: 14px; line-height: 1.6; max-width: 360px; }
+  #empty-load-btn {
+    padding: 10px 22px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: opacity 0.15s;
+    margin-top: 4px;
+  }
+  #empty-load-btn:hover { opacity: 0.85; }
+
+  /* ── RESULTS MODAL ── */
+  #modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(6px);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  #modal-overlay.open { display: flex; }
+
+  #modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    width: 100%;
+    max-width: 700px;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  #modal-header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  #modal-header h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+  }
+  #modal-close {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+    line-height: 1;
+  }
+  #modal-close:hover { background: var(--border); color: var(--text); }
+
+  #modal-summary {
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 24px;
+    flex-shrink: 0;
+  }
+  .summary-stat { text-align: center; }
+  .summary-stat .val {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .summary-stat .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .stat-correct .val { color: var(--correct); }
+  .stat-wrong .val { color: var(--wrong); }
+  .stat-skip .val { color: var(--muted); }
+  .stat-total .val { color: var(--accent); }
+
+  #modal-body {
+    overflow-y: auto;
+    flex: 1;
+    padding: 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #modal-body::-webkit-scrollbar { width: 6px; }
+  #modal-body::-webkit-scrollbar-track { background: transparent; }
+  #modal-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .result-row {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .result-row:hover { border-color: var(--accent); }
+  .result-row.r-correct { border-color: color-mix(in srgb, var(--correct) 40%, transparent); }
+  .result-row.r-wrong   { border-color: color-mix(in srgb, var(--wrong) 40%, transparent); }
+
+  .r-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    min-width: 28px;
+  }
+
+  .r-icon {
+    font-size: 16px;
+    min-width: 20px;
+    text-align: center;
+  }
+
+  .r-my-ans {
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    min-width: 20px;
+    text-transform: uppercase;
+  }
+  .r-my-ans.a { color: var(--a); }
+  .r-my-ans.b { color: var(--b); }
+  .r-my-ans.c { color: var(--c); }
+  .r-my-ans.d { color: var(--d); }
+  .r-my-ans.e { color: var(--e); }
+  .r-my-ans.f { color: var(--f); }
+  .r-my-ans.skip { color: var(--muted); font-size: 11px; font-family: 'DM Mono', monospace; }
+
+  .r-votes {
+    flex: 1;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .vote-chip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    border: 1.5px solid transparent;
+  }
+  .vote-chip.vc-a { color: var(--a); border-color: color-mix(in srgb, var(--a) 35%, transparent); background: color-mix(in srgb, var(--a) 8%, transparent); }
+  .vote-chip.vc-b { color: var(--b); border-color: color-mix(in srgb, var(--b) 35%, transparent); background: color-mix(in srgb, var(--b) 8%, transparent); }
+  .vote-chip.vc-c { color: var(--c); border-color: color-mix(in srgb, var(--c) 35%, transparent); background: color-mix(in srgb, var(--c) 8%, transparent); }
+  .vote-chip.vc-d { color: var(--d); border-color: color-mix(in srgb, var(--d) 35%, transparent); background: color-mix(in srgb, var(--d) 8%, transparent); }
+  .vote-chip.vc-e { color: var(--e); border-color: color-mix(in srgb, var(--e) 35%, transparent); background: color-mix(in srgb, var(--e) 8%, transparent); }
+  .vote-chip.vc-f { color: var(--f); border-color: color-mix(in srgb, var(--f) 35%, transparent); background: color-mix(in srgb, var(--f) 8%, transparent); }
+  .vote-chip.vc-winner { font-weight: 700; }
+  .vote-chip.vc-zero { opacity: 0.3; }
+
+  .vote-bar {
+    flex: 1;
+    display: flex;
+    gap: 2px;
+    height: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+    align-self: center;
+    min-width: 60px;
+    background: var(--border);
+  }
+  .vb-seg { height: 100%; transition: width 0.4s; }
+  .vb-a { background: var(--a); }
+  .vb-b { background: var(--b); }
+  .vb-c { background: var(--c); }
+  .vb-d { background: var(--d); }
+  .vb-e { background: var(--e); }
+  .vb-f { background: var(--f); }
+
+  /* hidden file input */
+  #folder-input { display: none; }
+  #json-input { display: none; }
+
+  /* ANSWER BUTTON RESULT STATES */
+  .ans-btn.correct {
+    border-color: var(--correct) !important;
+    color: var(--correct) !important;
+    background: color-mix(in srgb, var(--correct) 15%, transparent) !important;
+  }
+  .ans-btn.wrong {
+    border-color: var(--wrong) !important;
+    color: var(--wrong) !important;
+    background: color-mix(in srgb, var(--wrong) 15%, transparent) !important;
+  }
+
+  /* SIDEBAR PILL RESULT STATES */
+  .q-pill.correct { border-color: var(--correct); color: var(--correct); }
+  .q-pill.wrong   { border-color: var(--wrong);   color: var(--wrong);   }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div id="logo">ExamViewer</div>
+
+  <button id="load-btn" onclick="triggerLoad()">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 15v4a2 2 0 002 2h14a2 2 0 002-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    Load Folder
+  </button>
+
+  <div id="progress-wrap">
+    <span id="progress-text">—</span>
+    <div id="progress-bar-bg"><div id="progress-bar-fill"></div></div>
+  </div>
+
+  <button id="results-btn" disabled onclick="openResults()">Results</button>
+  <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;">
+    <input type="checkbox" id="toggle-correctness" onchange="updateCorrectnessOverlay()">
+    Show result
+  </label>
+</div>
+
+<!-- HIDDEN INPUTS -->
+<input type="file" id="folder-input" webkitdirectory multiple accept="image/*,.json">
+<input type="file" id="json-input" accept=".json">
+
+<!-- MAIN -->
+<div id="main">
+  <!-- SIDEBAR -->
+  <div id="sidebar" id="qlist"></div>
+
+  <!-- VIEWER -->
+  <div id="viewer">
+    <!-- Empty state -->
+    <div id="empty-state">
+      <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6M9 13h4"/><circle cx="17" cy="17" r="3"/><path d="m19.5 19.5 2 2"/>
+      </svg>
+      <h2>No exam loaded</h2>
+      <p>Load a folder containing your question images and a <code style="font-family:monospace;color:var(--accent)">data.json</code> file to get started.</p>
+      <button id="empty-load-btn" onclick="triggerLoad()">Load Folder</button>
+    </div>
+
+    <!-- Image pan/zoom area -->
+    <div id="img-container" style="display:none">
+      <div id="img-canvas">
+        <img id="exam-img" draggable="false" alt="Question image">
+      </div>
+      <div id="result-overlay" style="
+        display:none;
+        position:absolute;
+        top:12px;
+        left:12px;
+        min-width:180px;
+        max-width:260px;
+        padding:10px 12px;
+        border-radius:12px;
+        font-size:12px;
+        border:1px solid var(--border);
+        background:color-mix(in srgb, var(--surface) 85%, transparent);
+        backdrop-filter:blur(8px);
+        flex-direction:column;
+        gap:6px;
+      ">
+        <div id="overlay-status" style="font-weight:700;"></div>
+        <div id="overlay-my"></div>
+        <div id="overlay-top"></div>
+        <div id="overlay-votes" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+      </div>
+    </div>
+
+    <!-- Nav arrows -->
+    <button class="nav-arrow" id="nav-prev" onclick="navigate(-1)" style="display:none">&#8249;</button>
+    <button class="nav-arrow" id="nav-next" onclick="navigate(1)" style="display:none">&#8250;</button>
+
+    <!-- Zoom controls -->
+    <div id="zoom-controls" style="display:none">
+      <button class="zoom-btn" onclick="adjustZoom(-0.2)">−</button>
+      <div id="zoom-level">100%</div>
+      <button class="zoom-btn" onclick="adjustZoom(0.2)">+</button>
+      <button class="zoom-btn" onclick="resetZoom()" title="Reset">⊙</button>
+    </div>
+  </div>
+</div>
+
+<!-- ANSWER BAR -->
+<div id="answer-bar" style="display:none">
+  <span id="q-label">Q1</span>
+  <button class="ans-btn" data-choice="a" onclick="selectAnswer('a')">A</button>
+  <button class="ans-btn" data-choice="b" onclick="selectAnswer('b')">B</button>
+  <button class="ans-btn" data-choice="c" onclick="selectAnswer('c')">C</button>
+  <button class="ans-btn" data-choice="d" onclick="selectAnswer('d')">D</button>
+  <button class="ans-btn" data-choice="e" onclick="selectAnswer('e')">E</button>
+  <button class="ans-btn" data-choice="f" onclick="selectAnswer('f')">F</button>
+</div>
+
+<!-- RESULTS MODAL -->
+<div id="modal-overlay" onclick="closeResultsOnOverlay(event)">
+  <div id="modal">
+    <div id="modal-header">
+      <h2>Results</h2>
+      <button id="modal-close" onclick="closeResults()">✕</button>
+    </div>
+    <div id="modal-summary" id="summary-row"></div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+let questions = [];       // parsed from data.json
+let imageMap = {};        // filename -> object URL
+let currentIdx = 0;
+let myAnswers = {};       // idx -> Set of 'a'|'b'|'c'|'d'
+
+// zoom/pan state
+let zoom = 1.0;
+let panX = 0;
+let panY = 0;
+let isPanning = false;
+let panStart = { x: 0, y: 0 };
+
+// ── DOM refs ──
+const folderInput = document.getElementById('folder-input');
+const imgContainer = document.getElementById('img-container');
+const imgCanvas = document.getElementById('img-canvas');
+const examImg = document.getElementById('exam-img');
+const emptyState = document.getElementById('empty-state');
+const answerBar = document.getElementById('answer-bar');
+const navPrev = document.getElementById('nav-prev');
+const navNext = document.getElementById('nav-next');
+const zoomControls = document.getElementById('zoom-controls');
+const progressText = document.getElementById('progress-text');
+const progressFill = document.getElementById('progress-bar-fill');
+const resultsBtn = document.getElementById('results-btn');
+const sidebar = document.getElementById('sidebar');
+const zoomLabel = document.getElementById('zoom-level');
+
+// ── SERIALIZATION HELPERS ──
+// Convert myAnswers (idx -> Set) to a plain object (idx -> array) for JSON
+function serializeAnswers(answers) {
+  const out = {};
+  for (const [k, v] of Object.entries(answers)) {
+    if (v instanceof Set && v.size > 0) {
+      out[k] = [...v].sort();
+    }
+  }
+  return out;
+}
+
+// Convert saved plain object (idx -> array) back to (idx -> Set)
+function deserializeAnswers(saved) {
+  const out = {};
+  for (const [k, v] of Object.entries(saved)) {
+    if (Array.isArray(v) && v.length > 0) {
+      out[k] = new Set(v);
+    }
+  }
+  return out;
+}
+
+// ── LOAD ──
+function triggerLoad() {
+  folderInput.click();
+}
+
+folderInput.addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files);
+  const jsonFile = files.find(f => f.name === 'data.json');
+  const imageFiles = files.filter(f => f.type.startsWith('image/'));
+
+  if (!jsonFile) {
+    alert('No data.json found in the selected folder.');
+    return;
+  }
+
+  const jsonText = await jsonFile.text();
+  let data;
+  try { data = JSON.parse(jsonText); } catch { alert('Invalid data.json'); return; }
+  questions = data.images || [];
+
+  imageMap = {};
+  for (const f of imageFiles) {
+    imageMap[f.name] = URL.createObjectURL(f);
+  }
+
+  myAnswers = {};
+  currentIdx = 0;
+  buildSidebar();
+  showUI();
+  loadProgressLocal();   // restore saved answers BEFORE rendering
+  loadQuestion(currentIdx);
+  folderInput.value = '';
+});
+
+// ── UI SHOW ──
+function showUI() {
+  emptyState.style.display = 'none';
+  imgContainer.style.display = 'flex';
+  answerBar.style.display = 'flex';
+  navPrev.style.display = 'flex';
+  navNext.style.display = 'flex';
+  zoomControls.style.display = 'flex';
+  resultsBtn.disabled = false;
+}
+
+// ── SIDEBAR ──
+function buildSidebar() {
+  sidebar.innerHTML = '';
+  questions.forEach((q, i) => {
+    const el = document.createElement('button');
+    el.className = 'q-pill';
+    el.dataset.index = i;
+    el.innerHTML = `<span class="q-num">${String(i+1).padStart(2,'0')}</span><span class="q-ans-badge"></span>`;
+    el.onclick = () => loadQuestion(i);
+    sidebar.appendChild(el);
+  });
+}
+
+function updateSidebar() {
+  const pills = sidebar.querySelectorAll('.q-pill');
+  pills.forEach((pill, i) => {
+    pill.classList.toggle('active', i === currentIdx);
+    const set = myAnswers[i];
+    const sorted = set ? [...set].sort().join('') : '';
+    pill.dataset.answer = sorted ? sorted[0] : '';
+    pill.querySelector('.q-ans-badge').textContent = sorted.toUpperCase();
+  });
+}
+
+// ── LOCAL STORAGE ──
+function getExamKey() {
+  if (!questions || questions.length === 0) return null;
+  const names = questions.map(q => q.filename).sort().join('|');
+  let hash = 0;
+  for (let i = 0; i < names.length; i++) {
+    hash = (hash << 5) - hash + names.charCodeAt(i);
+    hash |= 0;
+  }
+  return 'exam_progress_' + hash;
+}
+
+function saveProgressLocal() {
+  const key = getExamKey();
+  if (!key) return;
+  const progress = {
+    answers: serializeAnswers(myAnswers),   // ← arrays, not Sets
+    currentIdx: currentIdx
+  };
+  localStorage.setItem(key, JSON.stringify(progress));
+}
+
+function loadProgressLocal() {
+  const key = getExamKey();
+  if (!key) return;
+  const saved = localStorage.getItem(key);
+  if (!saved) return;
+  try {
+    const parsed = JSON.parse(saved);
+    myAnswers = deserializeAnswers(parsed.answers || {});  // ← back to Sets
+    currentIdx = parsed.currentIdx || 0;
+  } catch {
+    console.warn('Failed to load progress');
+  }
+}
+
+// ── LOAD QUESTION ──
+function loadQuestion(idx) {
+  currentIdx = idx;
+  const q = questions[idx];
+
+  const src = imageMap[q.filename] || null;
+  if (src) {
+    examImg.src = src;
+  } else {
+    examImg.src = q.image || '';
+  }
+
+  examImg.onload = () => {
+    if (panX === 0 && panY === 0) centerImage();
+    applyTransform();
+  };
+
+  updateAnswerBtns();
+  updateSidebar();
+  updateProgress();
+
+  const activePill = sidebar.querySelector('.q-pill.active');
+  if (activePill) activePill.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  updateCorrectnessOverlay();
+}
+
+function centerImage() {
+  const container = imgContainer.getBoundingClientRect();
+  const iw = examImg.naturalWidth * zoom;
+  const ih = examImg.naturalHeight * zoom;
+  panX = (container.width - iw) / 2;
+  panY = (container.height - ih) / 2;
+}
+
+// ── ZOOM / PAN ──
+function applyTransform() {
+  imgCanvas.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+  imgCanvas.style.transformOrigin = '0 0';
+  examImg.style.width = examImg.naturalWidth + 'px';
+  examImg.style.height = examImg.naturalHeight + 'px';
+  zoomLabel.textContent = Math.round(zoom * 100) + '%';
+}
+
+function adjustZoom(delta) {
+  const container = imgContainer.getBoundingClientRect();
+  const cx = container.width / 2;
+  const cy = container.height / 2;
+  const prevZoom = zoom;
+  zoom = Math.min(5, Math.max(0.2, zoom + delta));
+  const scale = zoom / prevZoom;
+  panX = cx - scale * (cx - panX);
+  panY = cy - scale * (cy - panY);
+  applyTransform();
+}
+
+function resetZoom() {
+  zoom = 1.0;
+  centerImage();
+  applyTransform();
+}
+
+imgContainer.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const rect = imgContainer.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const delta = e.deltaY < 0 ? 0.15 : -0.15;
+  const prevZoom = zoom;
+  zoom = Math.min(5, Math.max(0.2, zoom + delta));
+  const scale = zoom / prevZoom;
+  panX = mx - scale * (mx - panX);
+  panY = my - scale * (my - panY);
+  applyTransform();
+}, { passive: false });
+
+imgContainer.addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return;
+  isPanning = true;
+  panStart = { x: e.clientX - panX, y: e.clientY - panY };
+  imgContainer.classList.add('dragging');
+});
+window.addEventListener('mousemove', (e) => {
+  if (!isPanning) return;
+  panX = e.clientX - panStart.x;
+  panY = e.clientY - panStart.y;
+  applyTransform();
+});
+window.addEventListener('mouseup', () => {
+  isPanning = false;
+  imgContainer.classList.remove('dragging');
+});
+
+let lastTouches = null;
+imgContainer.addEventListener('touchstart', (e) => {
+  lastTouches = e.touches;
+}, { passive: true });
+imgContainer.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  if (e.touches.length === 1 && lastTouches?.length === 1) {
+    const dx = e.touches[0].clientX - lastTouches[0].clientX;
+    const dy = e.touches[0].clientY - lastTouches[0].clientY;
+    panX += dx; panY += dy;
+    applyTransform();
+  } else if (e.touches.length === 2 && lastTouches?.length === 2) {
+    const d1 = Math.hypot(lastTouches[0].clientX - lastTouches[1].clientX, lastTouches[0].clientY - lastTouches[1].clientY);
+    const d2 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const scale = d2 / d1;
+    const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+    const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    const rect = imgContainer.getBoundingClientRect();
+    const lx = mx - rect.left, ly = my - rect.top;
+    const prevZoom = zoom;
+    zoom = Math.min(5, Math.max(0.2, zoom * scale));
+    const zScale = zoom / prevZoom;
+    panX = lx - zScale * (lx - panX);
+    panY = ly - zScale * (ly - panY);
+    applyTransform();
+  }
+  lastTouches = e.touches;
+}, { passive: false });
+
+// ── ANSWERS ──
+function selectAnswer(choice) {
+  if (!myAnswers[currentIdx]) myAnswers[currentIdx] = new Set();
+  const set = myAnswers[currentIdx];
+  if (set.has(choice)) set.delete(choice);
+  else set.add(choice);
+  if (set.size === 0) delete myAnswers[currentIdx];
+  updateAnswerBtns();
+  updateSidebar();
+  updateProgress();
+  updateCorrectnessOverlay();
+  saveProgressLocal();
+}
+
+function updateAnswerBtns() {
+  const set = myAnswers[currentIdx] || new Set();
+  document.querySelectorAll('.ans-btn').forEach(btn => {
+    btn.classList.toggle('selected', set.has(btn.dataset.choice));
+  });
+  document.getElementById('q-label').textContent = `Q${currentIdx + 1}`;
+}
+
+function toggleCheckbox() {
+  const checkbox = document.getElementById('toggle-correctness');
+  checkbox.checked = !checkbox.checked;
+  updateCorrectnessOverlay();
+}
+
+window.addEventListener('keydown', (e) => {
+  if (document.getElementById('modal-overlay').classList.contains('open')) {
+    if (e.key === 'Escape') closeResults();
+    return;
+  }
+  switch(e.key.toLowerCase()) {
+    case 'a': selectAnswer('a'); break;
+    case 'b': selectAnswer('b'); break;
+    case 'c': selectAnswer('c'); break;
+    case 'd': selectAnswer('d'); break;
+    case 'e': selectAnswer('e'); break;
+    case 'f': selectAnswer('f'); break;
+    case 'arrowleft': case 'arrowup': navigate(-1); break;
+    case 'arrowright': case 'arrowdown': navigate(1); break;
+    case '+': case '=': adjustZoom(0.2); break;
+    case '-': adjustZoom(-0.2); break;
+    case '0': resetZoom(); break;
+    case 'g': toggleCheckbox(); break;
+  }
+});
+
+// ── NAVIGATION ──
+function navigate(dir) {
+  if (!questions.length) return;
+  const next = currentIdx + dir;
+  if (next < 0 || next >= questions.length) return;
+  loadQuestion(next);
+}
+
+// ── PROGRESS ──
+function updateProgress() {
+  const answered = Object.values(myAnswers).filter(s => s && s.size > 0).length;
+  const total = questions.length;
+  progressText.textContent = `${answered} / ${total}`;
+  progressFill.style.width = total ? (answered / total * 100) + '%' : '0%';
+}
+
+// ── RESULTS ──
+function rawCounter(comments) {
+  const counter = {};
+  for (const c of comments) {
+    if (!c.content) continue;
+    const key = c.content.trim().toLowerCase();
+    if (!key) continue;
+    counter[key] = (counter[key] || 0) + 1;
+  }
+  return Object.entries(counter).sort((a, b) => b[1] - a[1]);
+}
+
+function normalizeKey(raw) {
+  let s = raw
+    .replace(/(?:đáp án|=>|answer:?|chọn|chon)\s*/gi, '')
+    .replace(/[.\s,;:]+/g, '')
+    .toLowerCase();
+  if (/^[abcdef]+$/.test(s)) return s.split('').sort().join('');
+  return null;
+}
+
+function topNormalizedAnswer(comments) {
+  const tally = {};
+  for (const c of comments) {
+    if (!c.content) continue;
+    const norm = normalizeKey(c.content.trim());
+    if (norm) tally[norm] = (tally[norm] || 0) + 1;
+  }
+  if (!Object.keys(tally).length) return null;
+  return Object.entries(tally).sort((a, b) => b[1] - a[1])[0][0];
+}
+
+const CHIP_COLORS = { a: 'var(--a)', b: 'var(--b)', c: 'var(--c)', d: 'var(--d)' , e: 'var(--e)', f: 'var(--f)'};
+function chipColor(key) {
+  const norm = normalizeKey(key);
+  if (norm) return CHIP_COLORS[norm[0]] || 'var(--muted)';
+  return 'var(--muted)';
+}
+
+function openResults() {
+  const overlay = document.getElementById('modal-overlay');
+  const body = document.getElementById('modal-body');
+  const summary = document.getElementById('modal-summary');
+  overlay.classList.add('open');
+
+  let correct = 0, wrong = 0, skip = 0;
+  body.innerHTML = '';
+
+  questions.forEach((q, i) => {
+    const rawEntries = rawCounter(q.comments);
+    const top = topNormalizedAnswer(q.comments);
+
+    const mine = myAnswers[i];
+    const mineArr = mine ? [...mine].sort() : [];
+    const mineStr = mineArr.join('');
+
+    let rowClass = '';
+    if (!mine || mine.size === 0) {
+      skip++;
+    } else if (top && mineStr === top) {
+      correct++; rowClass = 'r-correct';
+    } else {
+      wrong++; rowClass = 'r-wrong';
+    }
+
+    const isSkip = !mine || mine.size === 0;
+    const isCorrect = !isSkip && top && mineStr === top;
+    const icon = isSkip ? '·' : isCorrect ? '✓' : '✗';
+    const iconColor = isSkip ? 'var(--muted)' : isCorrect ? 'var(--correct)' : 'var(--wrong)';
+
+    const totalVotes = rawEntries.reduce((s, [,n]) => s + n, 0);
+    let chipsHtml = '';
+    if (rawEntries.length === 0) {
+      chipsHtml = '<span style="color:var(--muted);font-size:12px;font-family:monospace">no answers</span>';
+    } else {
+      rawEntries.forEach(([key, count]) => {
+        const norm = normalizeKey(key);
+        const isTopChip = norm !== null && norm === top;
+        const col = chipColor(key);
+        const borderOpacity = isTopChip ? '60%' : '25%';
+        const bgOpacity = isTopChip ? '14%' : '6%';
+        const weight = isTopChip ? '700' : '400';
+        chipsHtml += `<span class="vote-chip" style="
+          color:${col};
+          border-color:color-mix(in srgb,${col} ${borderOpacity},transparent);
+          background:color-mix(in srgb,${col} ${bgOpacity},transparent);
+          font-weight:${weight};
+          white-space:pre-wrap;word-break:break-word;align-items:flex-start;
+        ">${count}× ${key}</span>`;
+      });
+    }
+
+    const normTally = {};
+    for (const c of q.comments) {
+      if (!c.content) continue;
+      const norm = normalizeKey(c.content.trim());
+      if (norm) normTally[norm] = (normTally[norm] || 0) + 1;
+    }
+    const normTotal = Object.values(normTally).reduce((s,n) => s+n, 0);
+    let barHtml = '';
+    if (normTotal > 0) {
+      ['a','b','c','d', 'e', 'f'].forEach(ch => {
+        const votes = Object.entries(normTally)
+          .filter(([k]) => k.includes(ch))
+          .reduce((s,[,n]) => s+n, 0);
+        if (votes > 0) {
+          const pct = (votes / normTotal * 100).toFixed(1);
+          barHtml += `<div class="vb-seg vb-${ch}" style="width:${pct}%"></div>`;
+        }
+      });
+    }
+
+    const mineDisplay = mineStr ? mineStr.toUpperCase() : '—';
+
+    const row = document.createElement('div');
+    row.className = `result-row ${rowClass}`;
+    row.innerHTML = `
+      <span class="r-num">${String(i+1).padStart(2,'0')}</span>
+      <span class="r-icon" style="color:${iconColor}">${icon}</span>
+      <span class="r-my-ans" style="min-width:28px;letter-spacing:-0.5px;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;color:${mineStr ? 'var(--text)' : 'var(--muted)'}">${mineDisplay}</span>
+      <div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0">
+        <div class="r-votes">${chipsHtml}</div>
+        ${barHtml ? `<div class="vote-bar">${barHtml}</div>` : ''}
+      </div>
+    `;
+    row.onclick = () => { closeResults(); loadQuestion(i); };
+    body.appendChild(row);
+  });
+
+  summary.innerHTML = `
+    <div class="summary-stat stat-total"><div class="val">${questions.length}</div><div class="lbl">Total</div></div>
+    <div class="summary-stat stat-correct"><div class="val">${correct}</div><div class="lbl">Correct</div></div>
+    <div class="summary-stat stat-wrong"><div class="val">${wrong}</div><div class="lbl">Wrong</div></div>
+    <div class="summary-stat stat-skip"><div class="val">${skip}</div><div class="lbl">Skipped</div></div>
+    <div class="summary-stat"><div class="val" style="color:var(--accent)">${questions.length > 0 ? Math.round(correct / (questions.length - skip || 1) * 100) : 0}%</div><div class="lbl">Accuracy</div></div>
+  `;
+}
+
+function closeResults() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+function closeResultsOnOverlay(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeResults();
+}
+
+function updateCorrectnessOverlay() {
+  const toggle = document.getElementById('toggle-correctness').checked;
+  const overlay = document.getElementById('result-overlay');
+
+  if (!toggle || !questions.length) {
+    overlay.style.display = 'none';
+    document.querySelectorAll('.ans-btn').forEach(btn => btn.classList.remove('correct', 'wrong'));
+    return;
+  }
+
+  const q = questions[currentIdx];
+  const rawEntries = rawCounter(q.comments);
+  const top = topNormalizedAnswer(q.comments);
+
+  const mine = myAnswers[currentIdx];
+  const mineStr = mine ? [...mine].sort().join('').toUpperCase() : '';
+
+  overlay.style.display = 'flex';
+
+  const statusEl = document.getElementById('overlay-status');
+  const myEl = document.getElementById('overlay-my');
+  const topEl = document.getElementById('overlay-top');
+  const votesEl = document.getElementById('overlay-votes');
+
+  if (!mine || mine.size === 0) {
+    statusEl.textContent = '· Skipped';
+    statusEl.style.color = 'var(--muted)';
+    overlay.style.borderColor = 'var(--border)';
+  } else if (top && mineStr.toLowerCase() === top) {
+    statusEl.textContent = '✓ Correct';
+    statusEl.style.color = 'var(--correct)';
+    overlay.style.borderColor = 'color-mix(in srgb, var(--correct) 40%, transparent)';
+  } else {
+    statusEl.textContent = '✗ Wrong';
+    statusEl.style.color = 'var(--wrong)';
+    overlay.style.borderColor = 'color-mix(in srgb, var(--wrong) 40%, transparent)';
+  }
+
+  myEl.innerHTML = `<span style="color:var(--muted)">You:</span> <b>${mineStr || '—'}</b>`;
+  topEl.innerHTML = `<span style="color:var(--muted)">Top:</span> <b>${top ? top.toUpperCase() : '—'}</b>`;
+
+  votesEl.innerHTML = '';
+  rawEntries.forEach(([key, count]) => {
+    const norm = normalizeKey(key);
+    const isTop = norm && norm === top;
+    const col = chipColor(key);
+    const chip = document.createElement('span');
+    chip.textContent = `${count}× ${key}`;
+    chip.style.cssText = `
+      padding:2px 6px;border-radius:999px;font-size:11px;font-family:monospace;
+      color:${col};
+      border:1px solid color-mix(in srgb,${col} ${isTop?'60%':'25%'},transparent);
+      background:color-mix(in srgb,${col} ${isTop?'14%':'6%'},transparent);
+      font-weight:${isTop?'700':'400'};
+    `;
+    votesEl.appendChild(chip);
+  });
+
+  // Color answer buttons
+  document.querySelectorAll('.ans-btn').forEach(btn => {
+    btn.classList.remove('correct', 'wrong');
+    if (!top) return;
+    const choice = btn.dataset.choice;
+    if (top.includes(choice)) {
+      btn.classList.add('correct');
+    } else if (mine && mine.has(choice)) {
+      btn.classList.add('wrong');
+    }
+  });
+}
+</script>
+</body>
+</html>

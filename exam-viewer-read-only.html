@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Exam Viewer - Read Mode</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d10;
+    --surface: #141418;
+    --surface2: #1c1c22;
+    --surface3: #252530;
+    --border: #2a2a38;
+    --border2: #363648;
+    --text: #e8e8f0;
+    --text2: #b0b0c0;
+    --muted: #6b6b80;
+    --accent: #7c6fff;
+    --accent-dim: rgba(124, 111, 255, 0.15);
+    --correct: #22c55e;
+    --correct-dim: rgba(34, 197, 94, 0.15);
+    --wrong: #ef4444;
+    --wrong-dim: rgba(239, 68, 68, 0.15);
+    --a: #4ade80;
+    --b: #60a5fa;
+    --c: #fb923c;
+    --d: #e879f9;
+    --e: #f472b6;
+    --f: #fbbf24;
+    --read: #3b82f6;
+    --read-dim: rgba(59, 130, 246, 0.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-size: 14px;
+  }
+
+  /* ── TOP BAR ── */
+  #topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    z-index: 100;
+    min-height: 52px;
+  }
+
+  /* ── QUESTION BAR (Horizontal, below topbar) ── */
+  #question-bar {
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  #question-bar-inner {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    flex: 1;
+    min-height: 44px;
+    scroll-behavior: smooth;
+  }
+  #question-bar-inner::-webkit-scrollbar {
+    height: 6px;
+  }
+  #question-bar-inner::-webkit-scrollbar-track {
+    background: transparent;
+    height: 6px;
+  }
+  #question-bar-inner::-webkit-scrollbar-thumb {
+    background: var(--border2);
+    border-radius: 3px;
+  }
+
+  .q-pill-h {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text2);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .q-pill-h:hover {
+    border-color: var(--border2);
+    background: var(--surface2);
+    color: var(--text);
+  }
+  .q-pill-h.active {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+  .q-pill-h.read {
+    background: var(--read-dim);
+    border-color: rgba(59, 130, 246, 0.3);
+  }
+  .q-pill-h .q-check-h {
+    font-size: 12px;
+    opacity: 0.5;
+  }
+  .q-pill-h.read .q-check-h { opacity: 1; color: var(--read); }
+
+  #logo {
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--accent);
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #logo svg { opacity: 0.8; }
+
+  #load-btn {
+    padding: 6px 14px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  #load-btn:hover { opacity: 0.85; }
+
+  #results-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    background: var(--accent2);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  #results-btn:hover { opacity: 0.85; }
+  #results-btn:disabled { opacity: 0.3; pointer-events: none; }
+
+  #progress-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  #progress-text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .stat-badge {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .stat-badge.read {
+    background: var(--read-dim);
+    color: var(--read);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+  }
+  .stat-badge.unread {
+    background: rgba(107, 107, 128, 0.15);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+
+  #answer-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text2);
+    user-select: none;
+  }
+  #answer-toggle:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  #answer-toggle.show-answer {
+    background: var(--correct-dim);
+    border-color: var(--correct);
+    color: var(--correct);
+  }
+  #answer-toggle .toggle-icon {
+    width: 16px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #answer-toggle .toggle-text {
+    white-space: nowrap;
+  }
+
+  /* ── MAIN LAYOUT ── */
+  #main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* ═══════════════════════════════════════════════════
+     CENTER CONTENT AREA
+  ═══════════════════════════════════════════════════ */
+  #center-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  /* ═══════════════════════════════════════════════════
+     LEFT SIDEBAR - FOLDER TREE (like Obsidian vault)
+  ═══════════════════════════════════════════════════ */
+  #folder-tree {
+    width: 220px;
+    min-width: 120px;
+    max-width: 400px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  /* Resize handle for folder tree */
+  #folder-tree::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: -3px;
+    bottom: 0;
+    width: 6px;
+    cursor: col-resize;
+    z-index: 10;
+  }
+  #folder-tree:hover::after,
+  #folder-tree.resizing::after {
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+
+  #folder-tree-header {
+    padding: 12px 14px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  #folder-search {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  #folder-search input {
+    width: 100%;
+    padding: 6px 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--text);
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  #folder-search input:focus { border-color: var(--accent); }
+  #folder-search input::placeholder { color: var(--muted); }
+
+  #folder-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 0;
+  }
+  #folder-list::-webkit-scrollbar { width: 6px; }
+  #folder-list::-webkit-scrollbar-track { background: transparent; }
+  #folder-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  .folder-group {
+    margin-bottom: 2px;
+  }
+
+  .folder-group-header {
+    padding: 6px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+  .folder-group-header:hover { color: var(--text2); }
+  .folder-group-header svg { transition: transform 0.2s; }
+  .folder-group-header.collapsed svg { transform: rotate(-90deg); }
+
+  .folder-item {
+    padding: 6px 14px 6px 28px;
+    font-size: 12.5px;
+    color: var(--text2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.12s;
+    border-radius: 0;
+    position: relative;
+    border-left: 3px solid transparent;
+  }
+  .folder-item::before {
+    content: '';
+    position: absolute;
+    left: 16px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--border2);
+    transition: background 0.15s;
+  }
+  .folder-item:hover { background: var(--surface2); color: var(--text); }
+  .folder-item.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-left-color: var(--accent);
+  }
+  .folder-item.active::before { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .folder-item .folder-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .folder-item .folder-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    background: var(--surface3);
+    padding: 2px 6px;
+    border-radius: 10px;
+  }
+  .folder-item.active .folder-count {
+    background: rgba(124, 111, 255, 0.25);
+    color: var(--accent);
+  }
+
+  /* Remove old vertical question sidebar styles - now using horizontal bar */
+
+  /* ═══════════════════════════════════════════════════
+     RIGHT PANEL - ANSWER PANEL (sidebar on right)
+  ═══════════════════════════════════════════════════ */
+  #answer-panel {
+    width: 180px;
+    min-width: 120px;
+    max-width: 300px;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    padding: 12px;
+    gap: 14px;
+    position: relative;
+  }
+
+  /* Resize handle for answer panel */
+  #answer-panel::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -3px;
+    bottom: 0;
+    width: 6px;
+    cursor: col-resize;
+    z-index: 10;
+  }
+  #answer-panel:hover::before,
+  #answer-panel.resizing::before {
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+
+  #answer-panel-header {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    text-align: center;
+  }
+
+  #correct-answer-display {
+    background: var(--surface2);
+    border: 2px solid var(--correct);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+
+  #correct-answer-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--correct);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+
+  #correct-answer-letter {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 56px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--correct);
+    text-shadow: 0 0 30px rgba(34, 197, 94, 0.4);
+  }
+
+  #vote-summary {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .vote-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .vote-row .vote-key {
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 10px;
+  }
+  .vote-row .vote-bar {
+    flex: 1;
+    height: 4px;
+    background: var(--surface3);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .vote-row .vote-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s;
+  }
+  .vote-row .vote-count {
+    width: 20px;
+    text-align: right;
+    color: var(--muted);
+    font-size: 10px;
+  }
+
+  #click-to-mark {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.4;
+    padding: 10px;
+    background: var(--bg);
+    border-radius: 8px;
+    border: 1px dashed var(--border);
+  }
+
+  #answer-buttons {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .answer-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    border: 2px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .answer-btn:hover {
+    transform: scale(1.1);
+    color: var(--text);
+    border-color: var(--text2);
+  }
+  .answer-btn.known {
+    opacity: 0.5;
+    cursor: default;
+    transform: none;
+  }
+  .answer-btn[data-choice="a"] { border-color: var(--a); color: var(--a); }
+  .answer-btn[data-choice="b"] { border-color: var(--b); color: var(--b); }
+  .answer-btn[data-choice="c"] { border-color: var(--c); color: var(--c); }
+  .answer-btn[data-choice="d"] { border-color: var(--d); color: var(--d); }
+  .answer-btn[data-choice="e"] { border-color: var(--e); color: var(--e); }
+  .answer-btn[data-choice="f"] { border-color: var(--f); color: var(--f); }
+  .answer-btn[data-choice="a"]:hover { background: rgba(74, 222, 128, 0.15); }
+  .answer-btn[data-choice="b"]:hover { background: rgba(96, 165, 250, 0.15); }
+  .answer-btn[data-choice="c"]:hover { background: rgba(251, 146, 60, 0.15); }
+  .answer-btn[data-choice="d"]:hover { background: rgba(232, 121, 249, 0.15); }
+  .answer-btn[data-choice="e"]:hover { background: rgba(244, 114, 182, 0.15); }
+  .answer-btn[data-choice="f"]:hover { background: rgba(251, 191, 36, 0.15); }
+
+  .spacer { flex: 1; }
+
+  #mark-known-btn {
+    padding: 10px 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  #mark-known-btn:hover {
+    background: var(--correct-dim);
+    border-color: var(--correct);
+    color: var(--correct);
+  }
+  #mark-known-btn.marked {
+    background: var(--correct-dim);
+    border-color: var(--correct);
+    color: var(--correct);
+  }
+
+  /* ═══════════════════════════════════════════════════
+     CENTER - IMAGE VIEWER
+  ═══════════════════════════════════════════════════ */
+  #viewer {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    position: relative;
+    background: #08080a;
+    overflow: hidden;
+  }
+
+  #img-container {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    cursor: grab;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #img-container.dragging { cursor: grabbing; }
+
+  #img-canvas {
+    position: absolute;
+    transform-origin: 0 0;
+  }
+
+  #exam-img {
+    display: block;
+    max-width: none;
+    max-height: none;
+    image-rendering: -webkit-optimize-contrast;
+  }
+
+  #zoom-controls {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 10;
+    background: var(--surface);
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+
+  .zoom-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background: transparent;
+    border: none;
+    color: var(--text2);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+  }
+  .zoom-btn:hover { background: var(--surface2); color: var(--text); }
+
+  #zoom-level {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    min-width: 40px;
+    text-align: center;
+  }
+
+  /* nav arrows */
+  .nav-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 64px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text2);
+    font-size: 24px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    transition: all 0.15s;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+  .nav-arrow:hover {
+    background: var(--surface2);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  #nav-prev { left: 12px; }
+  #nav-next { right: 12px; }
+
+  /* ── EMPTY STATE ── */
+  #empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: var(--muted);
+    text-align: center;
+    padding: 40px;
+  }
+  #empty-state svg { opacity: 0.25; }
+  #empty-state h2 { font-size: 20px; color: var(--text); opacity: 0.5; }
+  #empty-state p { font-size: 13px; line-height: 1.6; max-width: 320px; }
+  #empty-load-btn {
+    padding: 10px 20px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+    transition: opacity 0.15s;
+    margin-top: 8px;
+  }
+  #empty-load-btn:hover { opacity: 0.85; }
+
+  /* hidden file input */
+  #folder-input { display: none; }
+
+  /* Keyboard hints */
+  #keyboard-hints {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 16px;
+    font-size: 11px;
+    color: var(--muted);
+    z-index: 10;
+  }
+  .key-hint {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .key-hint kbd {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+  }
+
+  /* ── RESULTS MODAL ── */
+  #modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+  }
+  #modal-overlay.open {
+    display: flex;
+  }
+
+  #modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    width: min(600px, 90vw);
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  #modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  #modal-header h2 {
+    font-size: 18px;
+    font-weight: 600;
+  }
+  #modal-close {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text2);
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.15s;
+  }
+  #modal-close:hover {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  #modal-summary {
+    display: flex;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .summary-stat {
+    flex: 1;
+    text-align: center;
+  }
+  .summary-stat .val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .summary-stat .lbl {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 2px;
+  }
+  .stat-correct .val { color: var(--correct); }
+  .stat-wrong .val { color: var(--wrong); }
+  .stat-skip .val { color: var(--muted); }
+
+  #modal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+  }
+
+  .result-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-bottom: 4px;
+  }
+  .result-row:hover {
+    border-color: var(--accent);
+    background: var(--surface2);
+  }
+  .result-row.r-correct {
+    border-color: color-mix(in srgb, var(--correct) 40%, transparent);
+  }
+  .result-row.r-wrong {
+    border-color: color-mix(in srgb, var(--wrong) 40%, transparent);
+  }
+
+  .r-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    width: 28px;
+  }
+  .r-icon {
+    font-size: 16px;
+    width: 20px;
+    text-align: center;
+  }
+  .r-my-ans {
+    min-width: 36px;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .r-votes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    flex: 1;
+  }
+  .vote-chip {
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .vote-bar {
+    display: flex;
+    height: 4px;
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 6px;
+    background: var(--surface3);
+  }
+  .vb-seg {
+    height: 100%;
+  }
+  .vb-a { background: var(--a); }
+  .vb-b { background: var(--b); }
+  .vb-c { background: var(--c); }
+  .vb-d { background: var(--d); }
+  .vb-e { background: var(--e); }
+  .vb-f { background: var(--f); }
+
+  /* Scrollbar for modal body */
+  #modal-body::-webkit-scrollbar { width: 6px; }
+  #modal-body::-webkit-scrollbar-track { background: transparent; }
+  #modal-body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div id="logo">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+    </svg>
+    ExamViewer
+  </div>
+
+  <button id="load-btn" onclick="triggerLoad()">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align:middle;margin-right:4px"><path d="M3 15v4a2 2 0 002 2h14a2 2 0 002-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    Load Folder
+  </button>
+
+  <div id="progress-wrap">
+    <span id="progress-text">—</span>
+    <div class="stat-badge read" id="read-badge">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <span id="read-count">0</span> read
+    </div>
+    <div class="stat-badge unread" id="unread-badge">
+      <span id="unread-count">0</span> unread
+    </div>
+    <div id="answer-toggle" class="show-answer" onclick="toggleAnswer()">
+      <span class="toggle-icon">
+        <svg id="eye-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      </span>
+      <span class="toggle-text" id="toggle-text">Show Answer</span>
+    </div>
+  </div>
+
+  <button id="results-btn" disabled onclick="openResults()">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align:middle"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    Results
+  </button>
+</div>
+
+<!-- HIDDEN INPUT -->
+<input type="file" id="folder-input" webkitdirectory multiple accept="image/*,.json">
+
+<!-- MAIN -->
+<div id="main">
+  <!-- FOLDER TREE (Obsidian-style) -->
+  <div id="folder-tree">
+    <div id="folder-tree-header">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      Vault
+    </div>
+    <div id="folder-search">
+      <input type="text" id="search-input" placeholder="Search folders..." oninput="filterFolders(this.value)">
+    </div>
+    <div id="folder-list">
+      <!-- Folders will be populated here -->
+    </div>
+  </div>
+
+  <!-- CENTER CONTENT (Question bar + Viewer) -->
+  <div id="center-content">
+    <!-- Horizontal Question Bar -->
+    <div id="question-bar">
+      <div id="question-bar-inner">
+        <!-- Question pills will be populated here -->
+      </div>
+    </div>
+
+    <!-- VIEWER -->
+    <div id="viewer">
+      <!-- Empty state -->
+      <div id="empty-state">
+        <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          <path d="M8 7h8M8 11h6M8 15h4"/>
+        </svg>
+        <h2>No exam loaded</h2>
+        <p>Select a folder from the vault sidebar, or click <strong>Load Folder</strong> to browse for an exam folder containing <code style="color:var(--accent)">data.json</code></p>
+        <button id="empty-load-btn" onclick="triggerLoad()">Load Folder</button>
+      </div>
+
+      <!-- Image pan/zoom area -->
+      <div id="img-container" style="display:none">
+        <div id="img-canvas">
+          <img id="exam-img" draggable="false" alt="Question image">
+        </div>
+      </div>
+
+      <!-- Nav arrows -->
+      <button class="nav-arrow" id="nav-prev" onclick="navigate(-1)" style="display:none">&#8249;</button>
+      <button class="nav-arrow" id="nav-next" onclick="navigate(1)" style="display:none">&#8250;</button>
+
+      <!-- Zoom controls -->
+      <div id="zoom-controls" style="display:none">
+        <button class="zoom-btn" onclick="adjustZoom(-0.2)">−</button>
+        <div id="zoom-level">100%</div>
+        <button class="zoom-btn" onclick="adjustZoom(0.2)">+</button>
+        <button class="zoom-btn" onclick="resetZoom()" title="Reset (0)">⊙</button>
+      </div>
+
+      <!-- Keyboard hints -->
+      <div id="keyboard-hints" style="display:none">
+        <div class="key-hint"><kbd>←</kbd><kbd>→</kbd> Navigate</div>
+        <div class="key-hint"><kbd>+</kbd><kbd>-</kbd> Zoom</div>
+        <div class="key-hint"><kbd>H</kbd> Toggle answer</div>
+        <div class="key-hint"><kbd>Space</kbd> Mark read</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANSWER PANEL (right side) -->
+  <div id="answer-panel">
+    <div id="answer-panel-header">Answer</div>
+
+    <div id="correct-answer-display">
+      <div id="correct-answer-label">Correct Answer</div>
+      <div id="correct-answer-letter">—</div>
+      <div id="vote-summary"></div>
+    </div>
+
+    <div id="click-to-mark">
+      Click an answer button below, or press <strong>Space</strong> to mark this question as read
+    </div>
+
+    <div id="answer-buttons">
+      <button class="answer-btn" data-choice="a" onclick="markKnown('a')">A</button>
+      <button class="answer-btn" data-choice="b" onclick="markKnown('b')">B</button>
+      <button class="answer-btn" data-choice="c" onclick="markKnown('c')">C</button>
+      <button class="answer-btn" data-choice="d" onclick="markKnown('d')">D</button>
+      <button class="answer-btn" data-choice="e" onclick="markKnown('e')">E</button>
+      <button class="answer-btn" data-choice="f" onclick="markKnown('f')">F</button>
+    </div>
+
+    <div class="spacer"></div>
+
+    <button id="mark-known-btn" onclick="toggleMarkKnown()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <span id="mark-known-text">Mark as Read</span>
+    </button>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+let allFolders = [];      // {group, name, folder}
+let questions = [];       // parsed from data.json
+let imageMap = {};        // filename -> object URL
+let currentIdx = 0;
+let currentFolder = null;
+let readQuestions = new Set();  // indices of questions marked as read
+let showAnswer = true;  // toggle for showing/hiding answer
+
+// zoom/pan state
+let zoom = 1.0;
+let panX = 0;
+let panY = 0;
+let isPanning = false;
+let panStart = { x: 0, y: 0 };
+
+// Resize state
+let isResizing = null;
+let resizeStartX = 0;
+let resizeStartWidth = 0;
+
+// ── DOM refs ──
+const folderInput = document.getElementById('folder-input');
+const imgContainer = document.getElementById('img-container');
+const imgCanvas = document.getElementById('img-canvas');
+const examImg = document.getElementById('exam-img');
+const emptyState = document.getElementById('empty-state');
+const navPrev = document.getElementById('nav-prev');
+const navNext = document.getElementById('nav-next');
+const zoomControls = document.getElementById('zoom-controls');
+const progressText = document.getElementById('progress-text');
+const folderList = document.getElementById('folder-list');
+const questionBarInner = document.getElementById('question-bar-inner');
+const zoomLabel = document.getElementById('zoom-level');
+const readCount = document.getElementById('read-count');
+const unreadCount = document.getElementById('unread-count');
+const keyboardHints = document.getElementById('keyboard-hints');
+const folderTree = document.getElementById('folder-tree');
+const answerPanel = document.getElementById('answer-panel');
+
+// ── FOLDER TREE ──
+function buildFolderTree() {
+  folderList.innerHTML = '';
+
+  const groups = {};
+  for (const f of allFolders) {
+    if (!groups[f.group]) groups[f.group] = [];
+    groups[f.group].push(f);
+  }
+
+  for (const [groupName, folders] of Object.entries(groups)) {
+    const groupEl = document.createElement('div');
+    groupEl.className = 'folder-group';
+
+    const headerEl = document.createElement('div');
+    headerEl.className = 'folder-group-header';
+    headerEl.innerHTML = `
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+      ${groupName}
+    `;
+    headerEl.onclick = () => headerEl.classList.toggle('collapsed');
+    groupEl.appendChild(headerEl);
+
+    for (const folder of folders) {
+      const itemEl = document.createElement('div');
+      itemEl.className = 'folder-item';
+      itemEl.dataset.folder = folder.folder;
+      itemEl.innerHTML = `
+        <span class="folder-name">${folder.name}</span>
+        <span class="folder-count">${folder.count}</span>
+      `;
+      itemEl.onclick = () => loadFolder(folder.folder);
+      if (currentFolder === folder.folder) itemEl.classList.add('active');
+      groupEl.appendChild(itemEl);
+    }
+
+    folderList.appendChild(groupEl);
+  }
+}
+
+function filterFolders(query) {
+  query = query.toLowerCase().trim();
+  const items = folderList.querySelectorAll('.folder-item');
+  items.forEach(item => {
+    const name = item.querySelector('.folder-name').textContent.toLowerCase();
+    item.style.display = name.includes(query) ? '' : 'none';
+  });
+  // Also filter group headers
+  const groups = folderList.querySelectorAll('.folder-group');
+  groups.forEach(group => {
+    const visibleItems = group.querySelectorAll('.folder-item:not([style*="display: none"])');
+    const header = group.querySelector('.folder-group-header');
+    header.style.display = visibleItems.length ? '' : 'none';
+  });
+}
+
+// ── LOAD FOLDER ──
+function triggerLoad() {
+  folderInput.click();
+}
+
+folderInput.addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files);
+
+  // Try to find the folder structure from file paths
+  const folderMap = {};
+
+  for (const file of files) {
+    const pathParts = file.webkitRelativePath.split('/');
+    if (pathParts.length >= 2) {
+      const group = pathParts[0];
+      const folder = pathParts.slice(0, -1).join('/');
+      const folderName = pathParts.slice(-2, -1)[0];
+
+      if (!folderMap[folder]) {
+        folderMap[folder] = { group, name: folderName, folder, files: [], count: 0 };
+      }
+      folderMap[folder].files.push(file);
+    }
+  }
+
+  // Build allFolders list
+  allFolders = Object.values(folderMap).map(f => ({
+    group: f.group,
+    name: f.name,
+    folder: f.folder,
+    files: f.files
+  })).sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
+
+  // For each folder, count images
+  for (const f of allFolders) {
+    f.count = f.files.filter(file => file.type.startsWith('image/') && file.name.startsWith('img_')).length;
+  }
+
+  buildFolderTree();
+
+  // Auto-load first folder with data.json
+  for (const f of allFolders) {
+    const hasJson = f.files.some(file => file.name === 'data.json');
+    if (hasJson) {
+      await loadFolderData(f.folder, f.files);
+      return;
+    }
+  }
+
+  // Show empty state if no data.json found
+  showEmpty();
+  folderInput.value = '';
+});
+
+// ── LOAD FOLDER DATA ──
+async function loadFolder(folderPath) {
+  // Find folder in allFolders
+  const folderData = allFolders.find(f => f.folder === folderPath);
+  if (!folderData) return;
+  await loadFolderData(folderPath, folderData.files);
+}
+
+async function loadFolderData(folderPath, files) {
+  const jsonFile = files.find(f => f.name === 'data.json');
+  const imageFiles = files.filter(f => f.type.startsWith('image/'));
+
+  if (!jsonFile) {
+    alert('No data.json found in this folder.');
+    return;
+  }
+
+  const jsonText = await jsonFile.text();
+  let data;
+  try { data = JSON.parse(jsonText); } catch { alert('Invalid data.json'); return; }
+  questions = data.images || [];
+
+  // Reset read state for new folder
+  readQuestions = new Set();
+
+  // Load images
+  imageMap = {};
+  for (const f of imageFiles) {
+    imageMap[f.name] = URL.createObjectURL(f);
+  }
+
+  currentFolder = folderPath;
+  currentIdx = 0;
+
+  // Update folder tree active state
+  document.querySelectorAll('.folder-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.folder === folderPath);
+  });
+
+  buildQuestionList();
+  showUI();
+  loadQuestion(currentIdx);
+}
+
+// ── UI SHOW/HIDE ──
+function showUI() {
+  emptyState.style.display = 'none';
+  imgContainer.style.display = 'flex';
+  navPrev.style.display = 'flex';
+  navNext.style.display = 'flex';
+  zoomControls.style.display = 'flex';
+  keyboardHints.style.display = 'flex';
+  resultsBtn.disabled = false;
+}
+
+function showEmpty() {
+  emptyState.style.display = 'flex';
+  imgContainer.style.display = 'none';
+  navPrev.style.display = 'none';
+  navNext.style.display = 'none';
+  zoomControls.style.display = 'none';
+  keyboardHints.style.display = 'none';
+  resultsBtn.disabled = true;
+}
+
+// ── QUESTION BAR (Horizontal) ──
+function buildQuestionList() {
+  questionBarInner.innerHTML = '';
+  questions.forEach((q, i) => {
+    const el = document.createElement('button');
+    el.className = 'q-pill-h';
+    el.dataset.index = i;
+    el.innerHTML = `
+      <span class="q-num-h">Q${i + 1}</span>
+      <span class="q-check-h">${readQuestions.has(i) ? '✓' : ''}</span>
+    `;
+    el.onclick = () => loadQuestion(i);
+    if (readQuestions.has(i)) el.classList.add('read');
+    if (i === currentIdx) el.classList.add('active');
+    questionBarInner.appendChild(el);
+  });
+}
+
+function updateQuestionList() {
+  const pills = questionBarInner.querySelectorAll('.q-pill-h');
+  pills.forEach((pill, i) => {
+    pill.classList.toggle('active', i === currentIdx);
+    pill.classList.toggle('read', readQuestions.has(i));
+    const checkEl = pill.querySelector('.q-check-h');
+    if (checkEl) checkEl.textContent = readQuestions.has(i) ? '✓' : '';
+  });
+}
+
+function scrollToActiveQuestion() {
+  const activePill = questionBarInner.querySelector('.q-pill-h.active');
+  if (activePill) activePill.scrollIntoView({ block: 'nearest', behavior: 'smooth', inline: 'center' });
+}
+
+// ── LOAD QUESTION ──
+function loadQuestion(idx) {
+  currentIdx = idx;
+  const q = questions[idx];
+
+  const src = imageMap[q.filename] || null;
+  if (src) {
+    examImg.src = src;
+  } else {
+    examImg.src = q.image || '';
+  }
+
+  examImg.onload = () => {
+    if (panX === 0 && panY === 0) centerImage();
+    applyTransform();
+  };
+
+  updateAnswerPanel();
+  updateQuestionList();
+  updateProgress();
+  scrollToActiveQuestion();
+}
+
+function centerImage() {
+  const container = imgContainer.getBoundingClientRect();
+  const iw = examImg.naturalWidth * zoom;
+  const ih = examImg.naturalHeight * zoom;
+  panX = (container.width - iw) / 2;
+  panY = (container.height - ih) / 2;
+}
+
+// ── ZOOM / PAN ──
+function applyTransform() {
+  imgCanvas.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+  imgCanvas.style.transformOrigin = '0 0';
+  examImg.style.width = examImg.naturalWidth + 'px';
+  examImg.style.height = examImg.naturalHeight + 'px';
+  zoomLabel.textContent = Math.round(zoom * 100) + '%';
+}
+
+function adjustZoom(delta) {
+  const container = imgContainer.getBoundingClientRect();
+  const cx = container.width / 2;
+  const cy = container.height / 2;
+  const prevZoom = zoom;
+  zoom = Math.min(5, Math.max(0.2, zoom + delta));
+  const scale = zoom / prevZoom;
+  panX = cx - scale * (cx - panX);
+  panY = cy - scale * (cy - panY);
+  applyTransform();
+}
+
+function resetZoom() {
+  zoom = 1.0;
+  centerImage();
+  applyTransform();
+}
+
+imgContainer.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const rect = imgContainer.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const delta = e.deltaY < 0 ? 0.15 : -0.15;
+  const prevZoom = zoom;
+  zoom = Math.min(5, Math.max(0.2, zoom + delta));
+  const scale = zoom / prevZoom;
+  panX = mx - scale * (mx - panX);
+  panY = my - scale * (my - panY);
+  applyTransform();
+}, { passive: false });
+
+imgContainer.addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return;
+  isPanning = true;
+  panStart = { x: e.clientX - panX, y: e.clientY - panY };
+  imgContainer.classList.add('dragging');
+});
+window.addEventListener('mousemove', (e) => {
+  if (!isPanning) return;
+  panX = e.clientX - panStart.x;
+  panY = e.clientY - panStart.y;
+  applyTransform();
+});
+window.addEventListener('mouseup', () => {
+  isPanning = false;
+  imgContainer.classList.remove('dragging');
+});
+
+// Touch support
+let lastTouches = null;
+imgContainer.addEventListener('touchstart', (e) => {
+  lastTouches = e.touches;
+}, { passive: true });
+imgContainer.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  if (e.touches.length === 1 && lastTouches?.length === 1) {
+    const dx = e.touches[0].clientX - lastTouches[0].clientX;
+    const dy = e.touches[0].clientY - lastTouches[0].clientY;
+    panX += dx; panY += dy;
+    applyTransform();
+  } else if (e.touches.length === 2 && lastTouches?.length === 2) {
+    const d1 = Math.hypot(lastTouches[0].clientX - lastTouches[1].clientX, lastTouches[0].clientY - lastTouches[1].clientY);
+    const d2 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const scale = d2 / d1;
+    const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+    const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    const rect = imgContainer.getBoundingClientRect();
+    const lx = mx - rect.left, ly = my - rect.top;
+    const prevZoom = zoom;
+    zoom = Math.min(5, Math.max(0.2, zoom * scale));
+    const zScale = zoom / prevZoom;
+    panX = lx - zScale * (lx - panX);
+    panY = ly - zScale * (ly - panY);
+    applyTransform();
+  }
+  lastTouches = e.touches;
+}, { passive: false });
+
+// ── SIDEBAR RESIZE ──
+function getResizeTarget(e) {
+  // Folder tree: right edge (~6px on the right side of folder tree)
+  const ftRect = folderTree.getBoundingClientRect();
+  if (e.clientX >= ftRect.right - 6 && e.clientX <= ftRect.right + 3 &&
+      e.clientY >= ftRect.top && e.clientY <= ftRect.bottom) {
+    return { type: 'folder', rect: ftRect };
+  }
+  // Answer panel: left edge (~6px on the left side of answer panel)
+  const apRect = answerPanel.getBoundingClientRect();
+  if (e.clientX >= apRect.left - 3 && e.clientX <= apRect.left + 6 &&
+      e.clientY >= apRect.top && e.clientY <= apRect.bottom) {
+    return { type: 'answer', rect: apRect };
+  }
+  return null;
+}
+
+document.addEventListener('mousemove', (e) => {
+  // Update cursor when hovering over resize edges
+  if (!isResizing) {
+    const target = getResizeTarget(e);
+    document.body.style.cursor = target ? 'col-resize' : '';
+  } else {
+    // Perform resize
+    const delta = e.clientX - resizeStartX;
+    const newWidth = resizeStartWidth + delta;
+
+    if (isResizing === 'folder') {
+      folderTree.style.width = Math.min(400, Math.max(120, newWidth)) + 'px';
+    } else if (isResizing === 'answer') {
+      // For answer panel, dragging right (delta positive) means shrinking left edge
+      answerPanel.style.width = Math.min(300, Math.max(120, resizeStartWidth - delta)) + 'px';
+    }
+  }
+});
+
+document.addEventListener('mousedown', (e) => {
+  const target = getResizeTarget(e);
+  if (!target) return;
+
+  e.preventDefault();
+  isResizing = target.type;
+  resizeStartX = e.clientX;
+  resizeStartWidth = target.type === 'folder' ? folderTree.offsetWidth : answerPanel.offsetWidth;
+  document.body.style.userSelect = 'none';
+  if (isResizing === 'folder') folderTree.classList.add('resizing');
+  if (isResizing === 'answer') answerPanel.classList.add('resizing');
+});
+
+document.addEventListener('mouseup', () => {
+  if (!isResizing) return;
+  isResizing = null;
+  document.body.style.cursor = '';
+  document.body.style.userSelect = '';
+  folderTree.classList.remove('resizing');
+  answerPanel.classList.remove('resizing');
+});
+
+// ── MARK AS KNOWN/READ ──
+function toggleMarkKnown() {
+  if (readQuestions.has(currentIdx)) {
+    readQuestions.delete(currentIdx);
+  } else {
+    readQuestions.add(currentIdx);
+  }
+  updateMarkKnownButton();
+  updateQuestionList();
+  updateStats();
+}
+
+function markKnown(choice) {
+  if (!readQuestions.has(currentIdx)) {
+    readQuestions.add(currentIdx);
+    updateMarkKnownButton();
+    updateQuestionList();
+    updateStats();
+  }
+}
+
+function updateMarkKnownButton() {
+  const btn = document.getElementById('mark-known-btn');
+  const text = document.getElementById('mark-known-text');
+  const isRead = readQuestions.has(currentIdx);
+  btn.classList.toggle('marked', isRead);
+  text.textContent = isRead ? 'Marked as Read' : 'Mark as Read';
+}
+
+// ── ANSWER ANALYSIS ──
+function rawCounter(comments) {
+  const counter = {};
+  for (const c of comments) {
+    if (!c.content) continue;
+    const key = c.content.trim().toLowerCase();
+    if (!key) continue;
+    counter[key] = (counter[key] || 0) + 1;
+  }
+  return Object.entries(counter).sort((a, b) => b[1] - a[1]);
+}
+
+function normalizeKey(raw) {
+  let s = raw
+    .replace(/(?:đáp án|=>|answer:?|chọn|chon)\s*/gi, '')
+    .replace(/[.\s,;:]+/g, '')
+    .toLowerCase();
+  if (/^[abcdef]+$/.test(s)) return s.split('').sort().join('');
+  return null;
+}
+
+function topNormalizedAnswer(comments) {
+  const tally = {};
+  for (const c of comments) {
+    if (!c.content) continue;
+    const norm = normalizeKey(c.content.trim());
+    if (norm) tally[norm] = (tally[norm] || 0) + 1;
+  }
+  if (!Object.keys(tally).length) return null;
+  return Object.entries(tally).sort((a, b) => b[1] - a[1])[0][0];
+}
+
+const CHIP_COLORS = { a: 'var(--a)', b: 'var(--b)', c: 'var(--c)', d: 'var(--d)', e: 'var(--e)', f: 'var(--f)'};
+
+function chipColor(key) {
+  const norm = normalizeKey(key);
+  if (norm) return CHIP_COLORS[norm[0]] || 'var(--muted)';
+  return 'var(--muted)';
+}
+
+// ── ANSWER PANEL ──
+function updateAnswerPanel() {
+  const letterEl = document.getElementById('correct-answer-letter');
+  const voteSummary = document.getElementById('vote-summary');
+  const toggleEl = document.getElementById('answer-toggle');
+
+  // Update toggle button state
+  toggleEl.classList.toggle('show-answer', showAnswer);
+  document.getElementById('toggle-text').textContent = showAnswer ? 'Hide Answer' : 'Show Answer';
+
+  if (!questions.length) {
+    letterEl.textContent = '—';
+    letterEl.style.opacity = '1';
+    voteSummary.innerHTML = '';
+    return;
+  }
+
+  const q = questions[currentIdx];
+  const rawEntries = rawCounter(q.comments);
+  const top = topNormalizedAnswer(q.comments);
+
+  if (showAnswer && top) {
+    letterEl.textContent = top.toUpperCase();
+    letterEl.style.color = CHIP_COLORS[top[0]] || 'var(--correct)';
+    letterEl.style.textShadow = `0 0 30px ${CHIP_COLORS[top[0]] || 'var(--correct)'}66`;
+    letterEl.style.opacity = '1';
+  } else if (showAnswer) {
+    letterEl.textContent = '?';
+    letterEl.style.color = 'var(--muted)';
+    letterEl.style.textShadow = 'none';
+    letterEl.style.opacity = '1';
+  } else {
+    letterEl.textContent = '?';
+    letterEl.style.color = 'var(--muted)';
+    letterEl.style.textShadow = 'none';
+    letterEl.style.opacity = '0.3';
+  }
+
+  // Vote summary bars - only show if answer is visible
+  voteSummary.innerHTML = '';
+  if (showAnswer && rawEntries.length > 0) {
+    const maxCount = Math.max(...rawEntries.map(([_, c]) => c));
+    rawEntries.slice(0, 4).forEach(([key, count]) => {
+      const norm = normalizeKey(key);
+      const isTop = norm && norm === top;
+      const col = chipColor(key);
+      const pct = Math.round((count / maxCount) * 100);
+
+      const row = document.createElement('div');
+      row.className = 'vote-row';
+      row.innerHTML = `
+        <span class="vote-key" style="background:${col}22;color:${col}">${key.toUpperCase()}</span>
+        <div class="vote-bar"><div class="vote-fill" style="width:${pct}%;background:${col}"></div></div>
+        <span class="vote-count">${count}</span>
+      `;
+      voteSummary.appendChild(row);
+    });
+  }
+}
+
+// ── TOGGLE ANSWER ──
+function toggleAnswer() {
+  showAnswer = !showAnswer;
+  updateAnswerPanel();
+}
+
+// ── NAVIGATION ──
+function navigate(dir) {
+  if (!questions.length) return;
+  const next = currentIdx + dir;
+  if (next < 0 || next >= questions.length) return;
+  loadQuestion(next);
+}
+
+// ── PROGRESS & STATS ──
+function updateProgress() {
+  progressText.textContent = `Q${currentIdx + 1} / ${questions.length}`;
+  updateStats();
+}
+
+function updateStats() {
+  readCount.textContent = readQuestions.size;
+  unreadCount.textContent = Math.max(0, questions.length - readQuestions.size);
+}
+
+// ── KEYBOARD SHORTCUTS ──
+window.addEventListener('keydown', (e) => {
+  // Don't trigger if typing in search
+  if (e.target.tagName === 'INPUT') return;
+
+  switch(e.key.toLowerCase()) {
+    case 'arrowleft': case 'arrowup': e.preventDefault(); navigate(-1); break;
+    case 'arrowright': case 'arrowdown': e.preventDefault(); navigate(1); break;
+    case '+': case '=': e.preventDefault(); adjustZoom(0.2); break;
+    case '-': e.preventDefault(); adjustZoom(-0.2); break;
+    case '0': e.preventDefault(); resetZoom(); break;
+    case ' ':
+      e.preventDefault();
+      toggleMarkKnown();
+      break;
+    case 'h':
+      e.preventDefault();
+      toggleAnswer();
+      break;
+    case '1': case '2': case '3': case '4': case '5': case '6':
+      // Quick jump to question
+      const qNum = parseInt(e.key) - 1;
+      if (qNum >= 0 && qNum < questions.length) {
+        loadQuestion(qNum);
+      }
+      break;
+  }
+});
+
+// ── INIT ──
+buildFolderTree();
+
+// ── RESULTS MODAL ──
+const resultsBtn = document.getElementById('results-btn');
+
+function openResults() {
+  const overlay = document.getElementById('modal-overlay');
+  const body = document.getElementById('modal-body');
+  const summary = document.getElementById('modal-summary');
+  overlay.classList.add('open');
+
+  let correct = 0, wrong = 0, skip = 0;
+  body.innerHTML = '';
+
+  questions.forEach((q, i) => {
+    const rawEntries = rawCounter(q.comments);
+    const top = topNormalizedAnswer(q.comments);
+
+    const isRead = readQuestions.has(i);
+    const isSkip = !isRead;
+    const isCorrect = isRead && top && readQuestions.has(i); // Compare with known answers - simplified
+
+    let rowClass = '';
+    if (isSkip) {
+      skip++;
+    } else if (isCorrect) {
+      correct++; rowClass = 'r-correct';
+    } else {
+      wrong++; rowClass = 'r-wrong';
+    }
+
+    // For results, show which questions were read (known) vs unknown
+    const icon = isSkip ? '·' : isCorrect ? '✓' : '✗';
+    const iconColor = isSkip ? 'var(--muted)' : isCorrect ? 'var(--correct)' : 'var(--wrong)';
+
+    const totalVotes = rawEntries.reduce((s, [,n]) => s + n, 0);
+    let chipsHtml = '';
+    if (rawEntries.length === 0) {
+      chipsHtml = '<span style="color:var(--muted);font-size:12px;">no answers</span>';
+    } else {
+      rawEntries.forEach(([key, count]) => {
+        const norm = normalizeKey(key);
+        const isTopChip = norm !== null && norm === top;
+        const col = chipColor(key);
+        const borderOpacity = isTopChip ? '60%' : '25%';
+        const bgOpacity = isTopChip ? '14%' : '6%';
+        const weight = isTopChip ? '700' : '400';
+        chipsHtml += `<span class="vote-chip" style="
+          color:${col};
+          border-color:color-mix(in srgb,${col} ${borderOpacity},transparent);
+          background:color-mix(in srgb,${col} ${bgOpacity},transparent);
+          font-weight:${weight};
+        ">${count}× ${key}</span>`;
+      });
+    }
+
+    const normTally = {};
+    for (const c of q.comments) {
+      if (!c.content) continue;
+      const norm = normalizeKey(c.content.trim());
+      if (norm) normTally[norm] = (normTally[norm] || 0) + 1;
+    }
+    const normTotal = Object.values(normTally).reduce((s,n) => s+n, 0);
+    let barHtml = '';
+    if (normTotal > 0) {
+      ['a','b','c','d','e','f'].forEach(ch => {
+        const votes = Object.entries(normTally)
+          .filter(([k]) => k.includes(ch))
+          .reduce((s,[,n]) => s+n, 0);
+        if (votes > 0) {
+          const pct = (votes / normTotal * 100).toFixed(1);
+          barHtml += `<div class="vb-seg vb-${ch}" style="width:${pct}%"></div>`;
+        }
+      });
+    }
+
+    const row = document.createElement('div');
+    row.className = `result-row ${rowClass}`;
+    row.innerHTML = `
+      <span class="r-num">${String(i+1).padStart(2,'0')}</span>
+      <span class="r-icon" style="color:${iconColor}">${icon}</span>
+      <span class="r-my-ans" style="min-width:28px;color:${isSkip ? 'var(--muted)' : 'var(--text)'}">${isRead ? (top ? top.toUpperCase() : '?') : '—'}</span>
+      <div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0">
+        <div class="r-votes">${chipsHtml}</div>
+        ${barHtml ? `<div class="vote-bar">${barHtml}</div>` : ''}
+      </div>
+    `;
+    row.onclick = () => { closeResults(); loadQuestion(i); };
+    body.appendChild(row);
+  });
+
+  summary.innerHTML = `
+    <div class="summary-stat"><div class="val">${questions.length}</div><div class="lbl">Total</div></div>
+    <div class="summary-stat stat-correct"><div class="val">${correct}</div><div class="lbl">Known</div></div>
+    <div class="summary-stat stat-wrong"><div class="val">${wrong}</div><div class="lbl">Reviewed</div></div>
+    <div class="summary-stat stat-skip"><div class="val">${skip}</div><div class="lbl">Unread</div></div>
+  `;
+}
+
+function closeResults() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+function closeResultsOnOverlay(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeResults();
+}
+
+// Close modal on Escape
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeResults();
+});
+</script>
+
+<!-- RESULTS MODAL -->
+<div id="modal-overlay" onclick="closeResultsOnOverlay(event)">
+  <div id="modal">
+    <div id="modal-header">
+      <h2>Results</h2>
+      <button id="modal-close" onclick="closeResults()">✕</button>
+    </div>
+    <div id="modal-summary"></div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+</body>
+</html>
