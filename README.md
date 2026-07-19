@@ -14,6 +14,7 @@ This project was originally created by [emanh1](https://github.com/emanh1) for F
 - **Image viewer with zoom/pan** - Mouse wheel to zoom, drag to pan, supports touch gestures
 - **Answer panel** - Shows correct answer based on community votes with breakdown statistics
 - **Results overview** - View summary of all questions with read status and answer distribution
+- **Self-test mode** - When answers are hidden, clicking any answer button reveals the correct answer for self-assessment
 
 ### Keyboard Shortcuts
 | Key | Action |

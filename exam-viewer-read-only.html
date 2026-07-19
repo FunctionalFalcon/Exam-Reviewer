@@ -1517,6 +1517,11 @@ function toggleMarkKnown() {
 }
 
 function markKnown(choice) {
+  // If answers are hidden, clicking reveals the answer (self-test mode)
+  if (!showAnswer) {
+    showAnswer = true;
+    updateAnswerPanel();
+  }
   if (!readQuestions.has(currentIdx)) {
     readQuestions.add(currentIdx);
     updateMarkKnownButton();
