@@ -1,0 +1,24 @@
+# Exam images and data (too large for repo)
+FE/
+PT/
+Quiz/
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.webp
+*.tiff
+
+# Tesseract data
+*.traineddata
+
+# Python cache
+__pycache__/
+*.pyc
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Obsidian vault
+.obsidian/
